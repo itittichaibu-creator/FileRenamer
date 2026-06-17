@@ -232,5 +232,44 @@ namespace FileRenamer
 
             MessageBox.Show($"Successfully renamed {successCount} files.", "Complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+        private void TxtLiveFilter_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            if (dataGridFiles.ItemsSource == null) return;
+            ICollectionView view = CollectionViewSource.GetDefaultView(dataGridFiles.ItemsSource);
+            if (view == null) return;
+
+            string searchText = txtLiveFilter.Text.Trim();
+
+            if (string.IsNullOrEmpty(searchText))
+            {
+                view.Filter = null;
+            }
+            else
+            {
+                try
+                {
+                    // Allow normal text to match as wildcard (e.g. "door" -> "*door*")
+                    string wildcard = searchText;
+                    if (!wildcard.Contains("*") && !wildcard.Contains("?"))
+                    {
+                        wildcard = "*" + wildcard + "*";
+                    }
+
+                    string regexPattern = "^" + System.Text.RegularExpressions.Regex.Escape(wildcard).Replace("\\*", ".*").Replace("\\?", ".") + "$";
+                    var regex = new System.Text.RegularExpressions.Regex(regexPattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+                    view.Filter = item =>
+                    {
+                        var file = item as FamilyFileModel;
+                        if (file == null) return false;
+                        return regex.IsMatch(file.OriginalName) || regex.IsMatch(file.NewName);
+                    };
+                }
+                catch
+                {
+                    // Ignore regex syntax errors during typing
+                }
+            }
+        }
     }
 }
